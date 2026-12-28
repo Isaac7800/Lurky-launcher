@@ -1,0 +1,50 @@
+name: APK
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Bajar el overlay de Lurky
+        uses: actions/checkout@v4
+        with:
+          path: lurky
+
+      - name: Clonar MojoLauncher (con submodulos)
+        run: |
+          git clone --recursive https://github.com/MojoLauncher/MojoLauncher mojo
+          cd mojo
+          git checkout a7593f3ce1bdd8a2d0c820b59f9c7ee2f2713fc7
+          git submodule update --init --recursive
+
+      - name: Aplicar el overlay
+        run: |
+          cd lurky
+          bash aplicar.sh "$GITHUB_WORKSPACE/mojo"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.5'
+
+      - name: Compilar el APK
+        run: |
+          cd mojo
+          gradle :app_mojo:assembleFullDebug
+          mkdir -p "$GITHUB_WORKSPACE/salida"
+          mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk "$GITHUB_WORKSPACE/salida/LurkyLauncher-debug.apk"
+
+      - name: Subir el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LurkyLauncher
+          path: salida/LurkyLauncher-debug.apk
